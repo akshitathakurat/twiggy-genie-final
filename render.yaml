@@ -1,0 +1,37 @@
+# Render Blueprint for Twiggy Genie (Free Tier Web Service)
+# - Durable database persistence uses Turso (libSQL) via official @libsql/client.
+# - Production (NODE_ENV=production) FAILS CLOSED on startup if TURSO_DATABASE_URL
+#   is missing (or if a remote Turso URL lacks TURSO_AUTH_TOKEN); it will never
+#   silently fall back to ephemeral local SQLite.
+# - The 120-restaurant / 3,000-dish SYNTHETIC FALLBACK catalog (NOT official data)
+#   automatically initializes when DATASET_MODE=synthetic.
+# - Setting TOKEN_PEPPER (generateValue: true) keeps HMAC session signing consistent.
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATASET_MODE
+        value: synthetic # Synthetic fallback (120/3,000) — NOT official competition data
+      - key: TURSO_DATABASE_URL
+        sync: false # REQUIRED: libsql://<db-name>-<org>.turso.io (set in Render Dashboard)
+      - key: TURSO_AUTH_TOKEN
+        sync: false # REQUIRED: Turso auth token (server-side secret, never commit)
+      - key: CONFIRMATION_TTL_MINUTES
+        value: "10"
+      - key: HIGH_VALUE_ORDER_THRESHOLD
+        value: "2000"
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: TOKEN_PEPPER
+        generateValue: true
+      - key: APP_URL
+        sync: false # Set to your public HTTPS URL, e.g. https://twiggy-genie.onrender.com
+      - key: GEMINI_API_KEY
+        sync: false # Add your free-tier Gemini API key in Render Dashboard > Environment

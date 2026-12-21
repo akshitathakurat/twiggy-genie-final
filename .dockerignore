@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+*.log
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/.token_pepper
+data/import/*.json
+data/import/*.csv
+tests/
