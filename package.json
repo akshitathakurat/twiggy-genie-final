@@ -12,10 +12,13 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "db:import": "tsx server/scripts/importDataset.ts",
+    "db:import-official": "tsx server/scripts/importDataset.ts --official",
+    "db:verify-official": "tsx server/scripts/verifyDatabase.ts",
     "db:generate-synthetic": "tsx server/scripts/generateSynthetic.ts",
     "db:seed-synthetic": "tsx server/scripts/generateSynthetic.ts --seed",
     "db:seed-dev": "tsx server/scripts/generateSynthetic.ts --seed-dev",
-    "eval": "tsx server/scripts/evaluate.ts"
+    "eval": "tsx server/scripts/evaluate.ts",
+    "eval:official": "tsx server/scripts/evaluateOfficial.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

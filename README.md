@@ -29,7 +29,7 @@ Twiggy Genie is a full-stack conversational food-ordering application combining:
 
 > **Judge Walkthrough:** See [`DEMO_WALKTHROUGH.md`](./DEMO_WALKTHROUGH.md) for a repeatable 20-minute demo script, real bugs caught and fixed, and honest disclosures.
 
-> **Dataset Disclosure:** The official external competition files (120 restaurants, 3,000 dishes, 40 sample intents) were **not present** in this repository workspace. Twiggy Genie keeps its built-in development seed (`data_source = 'seed_dev'`, 12 restaurants and 39 dishes) intact by default, and also provides a separate, clearly labelled **synthetic fallback dataset** (`data_source = 'synthetic_fallback'`, 120 restaurants and 3,000 dishes at `data/synthetic/*.json`). Synthetic data is **never** labelled as official competition data. Import the official dataset anytime using `npm run db:import`.
+> **Dataset Disclosure:** The official India AI Open Round 2 dataset (**`twiggy_genie_v1`**: 120 restaurants `R001`–`R120`, 3,000 dishes `D0001`–`D3000`, 40 sample intents) is now integrated under `data/official/`. The synthetic fallback dataset (`data_source = 'synthetic_fallback'`, `data/synthetic/*.json`) remains strictly separate and is **never** labelled as official. Live production (`render.yaml` / Turso) is **not** switched to `DATASET_MODE=official` until you run the validated Turso import command below.
 
 ---
 
@@ -89,13 +89,54 @@ npm run db:seed-synthetic
 # 3. Switch back to the built-in 12-restaurant / 39-dish development seed
 npm run db:seed-dev
 
-# 4. Import official competition JSON or CSV files from data/import/
-npm run db:import
-# or specify exact paths:
-npm run db:import -- --restaurants=./data/import/restaurants.json --dishes=./data/import/dishes.json
+# 4. Validate the official twiggy_genie_v1 dataset without modifying any DB
+npm run db:import-official -- --dry-run
+
+# 5. Import official twiggy_genie_v1 JSON files into local SQLite (or Turso when TURSO_DATABASE_URL & TURSO_AUTH_TOKEN are set)
+npm run db:import-official
+
+# 6. Import custom JSON or CSV paths (uses RFC-4180 parser & ON CONFLICT DO UPDATE upsert)
+npm run db:import -- --restaurants=./data/official/restaurants.csv --dishes=./data/official/dishes.csv --official
+
+# 7. Run the 40-intent official dataset evaluation suite against an isolated in-memory DB
+npm run eval:official
 ```
 
-Startup mode is controlled by `DATASET_MODE=dev|synthetic|official` in `.env` (default `dev`). In `synthetic` mode, the server will not overwrite an already-imported `official_import` catalog. The importer uses an RFC-4180 CSV parser (supporting quoted commas, escaped quotes, and embedded newlines), preserves `null` allergen/Jain metadata for fail-closed checks (`"none"`/`[]` → explicit `'[]'`), skips orphan dishes cleanly, keeps historical venues referenced by past orders (marked closed) to preserve foreign keys, reports `metadataWarnings`, refuses to tag records marked `synthetic_fallback` as `official_import`, and sets `dataset_meta.source = 'official_import'` only for official imports.
+Startup mode is controlled by `DATASET_MODE=dev|synthetic|official` in `.env` (default `dev`). In `synthetic` mode, the server will not overwrite an already-imported `official_import` catalog. The importer validates exact official counts/IDs (`R001`–`R120`, `D0001`–`D3000`) **before** touching the database, uses foreign-key-safe `ON CONFLICT(id) DO UPDATE` upserts (preserving existing carts/orders on re-import), maps `price_band` (`1`–`4`) to `price_for_two`, derives `has_jain_options`, `is_veg_only`, and `avg_prep_time_min` from dishes, preserves `veg_type`, `prep_minutes`, `spice_level` (`0`–`5`), `jain_friendly`, coordinates, and `allergens` (`;`-separated in CSV; empty official CSV cells map to `[]` while `null`/`unknown` stay `NULL` for fail-closed safety), refuses to mark `synthetic_fallback` records as `official_import`, and sets `dataset_meta.source = 'official_import'` and `dataset_meta.version = 'twiggy_genie_v1'`.
+
+### Safe Production Turso Backup, Import & Verification Steps (do before switching Render to `DATASET_MODE=official`)
+
+```bash
+# 1. Dry-run validate locally first (zero DB writes)
+npm run db:import-official -- --dry-run
+
+# 2. Back up your existing Turso database first (via Turso CLI)
+turso db dump twiggy-genie > backup-before-official.sql
+
+# 3. Import idempotently into your Mumbai Turso database (never commit tokens)
+TURSO_DATABASE_URL="libsql://twiggy-genie-akshitathakurat.aws-ap-south-1.turso.io" \
+TURSO_AUTH_TOKEN="<YOUR_TURSO_TOKEN>" \
+npm run db:import-official
+
+# 4. Verify the remote Turso database directly (read-only; prints zero secrets)
+TURSO_DATABASE_URL="libsql://twiggy-genie-akshitathakurat.aws-ap-south-1.turso.io" \
+TURSO_AUTH_TOKEN="<YOUR_TURSO_TOKEN>" \
+npm run db:verify-official
+
+# 5. Switch Render Dashboard env: DATASET_MODE=official and APP_URL=https://twiggy-genie-8yz6.onrender.com
+#    Note: In production, DATASET_MODE=official FAILS CLOSED on startup if the connected database
+#    does not contain the verified official 120/3,000 catalog (never silently falls back to synthetic).
+#    Verify /api/health returns restaurantCount: 120, dishCount: 3000, source: "official_import", officialDatasetImported: true
+```
+
+### Known Official Dataset Gaps (`twiggy_genie_v1`)
+Verified directly from the supplied official JSON/CSV files (no records fabricated):
+- **Pune** contains `0` biryani dishes (only Street Food, Chinese, North Indian, Desserts, South Indian).
+- **Hyderabad** contains `0` soy-containing dishes (no Chinese venues in Hyderabad).
+- **Hyderabad** contains `0` vegetarian, `tree_nut`-free dishes priced at or below `₹150`.
+
+### AI Usage Disclosure
+Twiggy Genie uses `@google/genai` (default `gemini-3.5-flash-lite`, configurable via `GEMINI_MODEL`) server-side via the Interactions API to translate user natural-language requests into real Streamable HTTP `/mcp` tool calls. All dietary, Jain, allergen, budget, confirmation-ID, prompt-injection, and closed-restaurant checks are enforced deterministically in backend code—never delegated solely to the LLM.
 
 ---
 

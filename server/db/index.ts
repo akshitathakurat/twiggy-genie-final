@@ -274,23 +274,27 @@ export async function getDatasetStatus(db?: DbClient): Promise<{
   const metaRow = await client.get<{ value: string }>(
     "SELECT value FROM dataset_meta WHERE key = 'source'"
   );
+  const versionRow = await client.get<{ value: string }>(
+    "SELECT value FROM dataset_meta WHERE key = 'version'"
+  );
   const source = metaRow?.value || (restaurantCount > 0 ? 'seed_dev' : 'empty');
   const officialDatasetImported = source === 'official_import';
   const isSyntheticFallback = source === 'synthetic_fallback';
 
   let label = 'Dev seed';
   let note =
-    'Using built-in 12-restaurant / 39-dish development catalog (official 120-restaurant / 3,000-dish dataset files were not present in the workspace). Set DATASET_MODE=synthetic for the 120/3,000 synthetic fallback dataset, or run npm run db:import once official files are available.';
+    'Using built-in 12-restaurant / 39-dish development catalog. Set DATASET_MODE=synthetic for the 120/3,000 synthetic fallback dataset, or run npm run db:import-official to load the official competition dataset.';
   if (officialDatasetImported) {
     label = 'Official import';
-    note = 'Official competition dataset imported from JSON/CSV.';
+    const verSuffix = versionRow?.value ? ` (${versionRow.value})` : '';
+    note = `Official competition dataset${verSuffix} imported from verified JSON/CSV files.`;
   } else if (isSyntheticFallback) {
     label = 'Synthetic fallback (NOT official)';
     note =
-      'Using deterministic synthetic fallback dataset (120 restaurants, 3,000 dishes). This is NOT official competition data. Run npm run db:import to load official files when available.';
+      'Using deterministic synthetic fallback dataset (120 restaurants, 3,000 dishes). This is NOT official competition data. Run npm run db:import-official to load the official files.';
   } else if (source === 'empty') {
     label = 'Empty';
-    note = 'No dataset loaded. Import official JSON/CSV files via npm run db:import or set DATASET_MODE=dev|synthetic.';
+    note = 'No dataset loaded. Import official JSON/CSV files via npm run db:import-official or set DATASET_MODE=dev|synthetic.';
   }
 
   return {

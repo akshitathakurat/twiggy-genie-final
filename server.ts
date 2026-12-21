@@ -54,8 +54,12 @@ export async function createApp(options: { skipVite?: boolean; httpServer?: http
     await seedCatalogIfEmpty(db);
   } else if (CONFIG.DATASET_MODE === 'official') {
     const status = await getDatasetStatus(db);
-    if (!status.officialDatasetImported && status.restaurantCount === 0) {
-      console.warn('DATASET_MODE=official requested, but no official dataset has been imported yet. Run npm run db:import.');
+    if (!status.officialDatasetImported || status.restaurantCount !== 120 || status.dishCount !== 3000) {
+      const msg = `DATASET_MODE=official requested, but connected database has source="${status.source}" (${status.restaurantCount} restaurants / ${status.dishCount} dishes) instead of the verified official 120/3,000 catalog. Run npm run db:import-official against TURSO_DATABASE_URL before starting in official mode.`;
+      if (CONFIG.NODE_ENV === 'production') {
+        throw new Error(`Refusing to start in production official mode: ${msg}`);
+      }
+      console.warn(msg);
     }
   }
 

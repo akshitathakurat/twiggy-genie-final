@@ -11,8 +11,8 @@ interface DiscoverViewProps {
   onSelectRestaurant: (restaurantId: string) => void;
 }
 
-const FALLBACK_CITIES = ['Bangalore', 'Mumbai', 'Delhi'];
-const FALLBACK_CUISINES = ['Jain', 'South Indian', 'North Indian', 'Biryani', 'Asian', 'Street Food', 'Mughlai', 'Coastal'];
+const FALLBACK_CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'];
+const FALLBACK_CUISINES = ['South Indian', 'North Indian', 'Biryani', 'Chinese', 'Street Food', 'Healthy', 'Desserts', 'Seafood'];
 const PAGE_SIZE = 24;
 
 export function DiscoverView({ token, user, health, onSelectRestaurant }: DiscoverViewProps) {
@@ -37,7 +37,20 @@ export function DiscoverView({ token, user, health, onSelectRestaurant }: Discov
     api
       .getCatalogMeta()
       .then((meta) => {
-        if (meta.cities.length > 0) setCityOptions(meta.cities);
+        if (meta.cities.length > 0) {
+          setCityOptions(meta.cities);
+          setCity((prev) => {
+            if (!prev) return prev;
+            const lower = prev.toLowerCase();
+            if (lower === 'bangalore' && !meta.cities.some((c) => c.toLowerCase() === 'bangalore') && meta.cities.some((c) => c.toLowerCase() === 'bengaluru')) {
+              return meta.cities.find((c) => c.toLowerCase() === 'bengaluru') || prev;
+            }
+            if (lower === 'bengaluru' && !meta.cities.some((c) => c.toLowerCase() === 'bengaluru') && meta.cities.some((c) => c.toLowerCase() === 'bangalore')) {
+              return meta.cities.find((c) => c.toLowerCase() === 'bangalore') || prev;
+            }
+            return prev;
+          });
+        }
         if (meta.cuisines.length > 0) setCuisineOptions(meta.cuisines);
       })
       .catch(() => {});
@@ -83,11 +96,11 @@ export function DiscoverView({ token, user, health, onSelectRestaurant }: Discov
           <p className="text-xs text-[#615B56] max-w-md">
             {health.dataset.isSyntheticFallback ? (
               <>
-                Showing <span className="font-semibold text-[#181615]">synthetic fallback dataset (NOT official)</span>. Run <span className="font-mono text-[#181615]">npm run db:import</span> once official files are available.
+                Showing <span className="font-semibold text-[#181615]">synthetic fallback dataset (NOT official)</span>. Run <span className="font-mono text-[#181615]">npm run db:import-official</span> to load the official catalog into Turso.
               </>
             ) : (
               <>
-                Showing built-in development catalog. Set <span className="font-mono text-[#181615]">DATASET_MODE=synthetic</span> for the 120/3,000 synthetic fallback or run <span className="font-mono text-[#181615]">npm run db:import</span> for official files.
+                Showing built-in development catalog. Set <span className="font-mono text-[#181615]">DATASET_MODE=synthetic</span> for the 120/3,000 synthetic fallback or run <span className="font-mono text-[#181615]">npm run db:import-official</span> for the official dataset.
               </>
             )}
           </p>

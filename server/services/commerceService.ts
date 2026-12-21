@@ -305,6 +305,13 @@ export async function getCatalogMeta(db?: DbClient): Promise<{ cities: string[];
   };
 }
 
+function cityQueryVariants(city: string): string[] {
+  const norm = city.trim().toLowerCase();
+  if (norm === 'bangalore' || norm === 'bengaluru') return ['bangalore', 'bengaluru'];
+  if (norm === 'delhi' || norm === 'new delhi') return ['delhi', 'new delhi'];
+  return [norm];
+}
+
 export async function searchRestaurants(
   filters: RestaurantSearchFilters,
   user?: UserProfile,
@@ -315,8 +322,17 @@ export async function searchRestaurants(
   const params: Record<string, unknown> = {};
 
   if (filters.city && filters.city.trim()) {
-    conditions.push('LOWER(r.city) = LOWER(@city)');
-    params.city = filters.city.trim();
+    const variants = cityQueryVariants(filters.city);
+    if (variants.length === 1) {
+      conditions.push('LOWER(r.city) = @city0');
+      params.city0 = variants[0];
+    } else {
+      const placeholders = variants.map((v, idx) => {
+        params[`city${idx}`] = v;
+        return `@city${idx}`;
+      });
+      conditions.push(`LOWER(r.city) IN (${placeholders.join(', ')})`);
+    }
   }
   if (filters.cuisine && filters.cuisine.trim()) {
     conditions.push('(LOWER(r.cuisine) LIKE @cuisine OR LOWER(r.cuisines_json) LIKE @cuisine)');

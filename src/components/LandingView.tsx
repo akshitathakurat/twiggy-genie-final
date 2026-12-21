@@ -32,7 +32,7 @@ export function LandingView({
         <div className="lg:col-span-6 flex flex-col justify-between py-2">
           <div>
             <p className="text-xs font-medium text-[#615B56] tracking-wide mb-4">
-              {user ? `Delivering to ${user.city} · ${user.diet} profile` : 'Bangalore · Mumbai · Delhi'}
+              {user ? `Delivering to ${user.city} · ${user.diet} profile` : 'Bengaluru · Mumbai · Delhi · Hyderabad · Chennai · Pune'}
             </p>
             <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-tight leading-[1.08] text-[#181615] max-w-xl [text-wrap:balance]">
               Safe, conversational food ordering powered by MCP.

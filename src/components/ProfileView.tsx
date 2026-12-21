@@ -132,6 +132,7 @@ export function ProfileView({
                 onChange={(e) => setCity(e.target.value)}
                 className="w-full px-3 py-2 text-sm bg-[#FAF9F7] border border-[#E7E4DF] rounded-lg"
               >
+                <option value="Bengaluru">Bengaluru</option>
                 <option value="Bangalore">Bangalore</option>
                 <option value="Mumbai">Mumbai</option>
                 <option value="Delhi">Delhi</option>
